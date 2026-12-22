@@ -60,17 +60,26 @@ end
 local function source_zip()
     -- it loads once unless this is cleared
     vim.g.loaded_zipPlugin = nil
-    vim.cmd.source(vim.env.VIMRUNTIME .. '/plugin/zipPlugin.vim')
+    vim.g.loaded_nvim_zip_plugin = nil
+    -- neovim 0.13 replaced zipPlugin.vim with zip.lua
+    local plugin = vim.env.VIMRUNTIME .. '/plugin/'
+    local lua = plugin .. 'zip.lua'
+    vim.cmd.source(vim.uv.fs_stat(lua) and lua or plugin .. 'zipPlugin.vim')
 end
 
+---@param pattern? string
 ---@return integer
-local function zip()
-    local ok, autocmds = pcall(vim.api.nvim_get_autocmds, {
-        group = 'zip',
-        event = 'BufReadCmd',
-        pattern = '*.docx',
-    })
-    return ok and #autocmds or 0
+local function zip(pattern)
+    local count = 0
+    for _, group in ipairs({ 'nvim.zip', 'zip' }) do
+        local ok, autocmds = pcall(vim.api.nvim_get_autocmds, {
+            group = group,
+            event = 'BufReadCmd',
+            pattern = pattern or '*.docx',
+        })
+        count = count + (ok and #autocmds or 0)
+    end
+    return count
 end
 
 describe('convert', function()
@@ -325,12 +334,7 @@ describe('convert', function()
         source_zip()
         assert.same(0, zip())
         -- every other archive stays with it
-        local xlsx = vim.api.nvim_get_autocmds({
-            group = 'zip',
-            event = 'BufReadCmd',
-            pattern = '*.xlsx',
-        })
-        assert.same(1, #xlsx)
+        assert.same(1, zip('*.xlsx'))
     end)
 
     it('does nothing unless docx is in file_types', function()

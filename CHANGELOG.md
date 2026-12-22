@@ -2,6 +2,11 @@
 
 ## Pre-release
 
+### Bug Fixes
+
+- open `docx` files as rendered markdown on neovim 0.13, whose new zip plugin
+  opened them as archives
+
 ## 0.5.0 (2026-11-08)
 
 ### Features
