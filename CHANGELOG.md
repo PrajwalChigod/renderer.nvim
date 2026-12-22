@@ -2,6 +2,17 @@
 
 ## Pre-release
 
+## 0.6.0 (2026-12-22)
+
+### Features
+
+- open `odt`, `epub`, `rtf` and `ipynb` (Jupyter notebook) files as rendered
+  markdown, the same way as `docx`: add the format to `file_types` with `pandoc`
+  installed. Each has its own `convert.<format>.converters`. Raw HTML in the
+  output is dropped, since pandoc wraps sections, cells and outputs in it. `odt`
+  and `epub` are taken over from the zip plugin like `docx`, and a notebook in
+  `file_types` is no longer opened as JSON
+
 ## 0.5.1 (2026-12-22)
 
 ### Bug Fixes

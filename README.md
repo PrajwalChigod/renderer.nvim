@@ -33,7 +33,8 @@ Improve viewing Markdown in Neovim
 - Large files: only renders visible range, can be entirely disabled based on size
 - Custom rendering: provides extension point where user can add anything
 - Data files: opt in rendering of `csv`, `tsv` and `psv` files as aligned tables
-- Documents: opt in reading of `docx` files as rendered `markdown` [^4]
+- Documents: opt in reading of `docx`, `odt`, `epub`, `rtf` and `ipynb` files as
+  rendered `markdown` [^4]
 - Renders the following `markdown` components out of the box:
   - Headings: icon, color, border, padding, width
   - Code blocks: background, language icon [^1], border, padding, width
@@ -80,7 +81,7 @@ Improve viewing Markdown in Neovim
   - [mermaid-ascii](https://github.com/AlexanderGrooff/mermaid-ascii) (Optional):
     Used to draw `mermaid` code blocks as diagrams
   - [pandoc](https://pandoc.org/installing.html) (Optional):
-    Used to open `docx` files as `markdown`
+    Used to open `docx`, `odt`, `epub`, `rtf` and `ipynb` files as `markdown`
 
 # Install
 
@@ -271,6 +272,49 @@ require('renderer').setup({
                 },
             },
             -- Milliseconds to wait for the converter before giving up on a file.
+            timeout = 30000,
+        },
+        -- Same as docx, for OpenDocument text, EPUB, RTF and Jupyter notebook files. Raw HTML is
+        -- dropped, pandoc wraps sections, cells and outputs in it.
+        odt = {
+            converters = {
+                {
+                    cmd = { 'pandoc', '--from=odt', '--to=gfm-raw_html', '{file}' },
+                    output = 'markdown',
+                },
+            },
+            timeout = 30000,
+        },
+        epub = {
+            converters = {
+                {
+                    cmd = { 'pandoc', '--from=epub', '--to=gfm-raw_html', '{file}' },
+                    output = 'markdown',
+                },
+            },
+            timeout = 30000,
+        },
+        rtf = {
+            converters = {
+                {
+                    cmd = { 'pandoc', '--from=rtf', '--to=gfm-raw_html', '{file}' },
+                    output = 'markdown',
+                },
+            },
+            timeout = 30000,
+        },
+        ipynb = {
+            converters = {
+                {
+                    cmd = {
+                        'pandoc',
+                        '--from=ipynb',
+                        '--to=gfm-raw_html',
+                        '{file}',
+                    },
+                    output = 'markdown',
+                },
+            },
             timeout = 30000,
         },
     },
@@ -2069,32 +2113,35 @@ can be set as `mermaid.converter`.
 A block inside a block quote is left as a code block, since the quote marker is
 not drawn next to the diagram.
 
-## DOCX Files
+## Documents
 
-Word documents can be read as rendered markdown, this is opt in. Install
+Word, OpenDocument text, EPUB, RTF and Jupyter notebook files can be read as
+rendered markdown, this is opt in. Install
 [pandoc](https://pandoc.org/installing.html), for example with `brew install pandoc`
-or `sudo apt install pandoc`, and add `docx` to `file_types`:
+or `sudo apt install pandoc`, and add the formats you want to `file_types`:
 
 ```lua
 require('renderer').setup({
-    file_types = { 'markdown', 'docx' },
+    file_types = { 'markdown', 'docx', 'odt', 'epub', 'rtf', 'ipynb' },
 })
 ```
 
-Opening a `.docx` file then shows a read only buffer holding what `pandoc` makes of
+Opening a `.docx` file, or any other format listed, then shows a read only buffer holding what `pandoc` makes of
 it, rendered like any markdown file. The file itself is never written: the buffer
-has `buftype=nowrite`, so `:w` fails, and writing the converted text to any `.docx`
-file is refused, while `:w notes.md` saves the markdown to a new file. The tool runs
+has `buftype=nowrite`, so `:w` fails, and writing the converted text to a file of
+that format is refused, while `:w notes.md` saves the markdown to a new file. The tool runs
 in the background and the buffer reads `Converting…` until it is done. The result
 is cached under `stdpath('cache')/renderer/`, readable by your user only, so the
 file is converted again only once it changes. Changes to the file are picked up
 with `:e`. When the tool fails the buffer shows the command and its error instead.
 
 Converted buffers get the `overrides.convert` config, which disables
-`anti_conceal`, since there is nothing to edit. Without `pandoc`, or without `docx`
-in `file_types`, `.docx` files open in the zip browser as before. `:checkhealth
-renderer` reports the converter in use. Another tool can be set in
-`convert.docx.converters`, see the default configuration.
+`anti_conceal`, since there is nothing to edit. Without `pandoc`, or without the
+format in `file_types`, the file opens as before: `.docx`, `.odt` and `.epub` in the
+zip browser, `.rtf` and `.ipynb` as text. A notebook in `file_types` is therefore
+no longer editable as JSON, leave `ipynb` out to edit notebooks. `:checkhealth
+renderer` reports the converter in use. Another tool can be set per format, such as
+`convert.odt.converters`, see the default configuration.
 
 See [Limitations](doc/limitations.md) for what is not rendered.
 

@@ -19,7 +19,7 @@ local M = {}
 
 ---@private
 ---@type string[]
-M.names = { 'markdown', 'html', 'csv', 'docx' }
+M.names = { 'markdown', 'html', 'csv', 'pandoc' }
 
 ---A module returns one format, or a list when a single definition builds
 ---several, as csv does for csv, tsv and psv.

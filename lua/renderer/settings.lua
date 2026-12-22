@@ -661,6 +661,10 @@ M.convert = {}
 
 ---@class (exact) renderer.convert.Config
 ---@field docx renderer.convert.format.Config
+---@field odt renderer.convert.format.Config
+---@field epub renderer.convert.format.Config
+---@field rtf renderer.convert.format.Config
+---@field ipynb renderer.convert.format.Config
 
 ---@class (exact) renderer.convert.format.Config
 ---@field converters renderer.converter.Config[]
@@ -695,6 +699,49 @@ M.convert.default = {
         -- Milliseconds to wait for the converter before giving up on a file.
         timeout = 30000,
     },
+    -- Same as docx, for OpenDocument text, EPUB, RTF and Jupyter notebook files. Raw HTML is
+    -- dropped, pandoc wraps sections, cells and outputs in it.
+    odt = {
+        converters = {
+            {
+                cmd = { 'pandoc', '--from=odt', '--to=gfm-raw_html', '{file}' },
+                output = 'markdown',
+            },
+        },
+        timeout = 30000,
+    },
+    epub = {
+        converters = {
+            {
+                cmd = { 'pandoc', '--from=epub', '--to=gfm-raw_html', '{file}' },
+                output = 'markdown',
+            },
+        },
+        timeout = 30000,
+    },
+    rtf = {
+        converters = {
+            {
+                cmd = { 'pandoc', '--from=rtf', '--to=gfm-raw_html', '{file}' },
+                output = 'markdown',
+            },
+        },
+        timeout = 30000,
+    },
+    ipynb = {
+        converters = {
+            {
+                cmd = {
+                    'pandoc',
+                    '--from=ipynb',
+                    '--to=gfm-raw_html',
+                    '{file}',
+                },
+                output = 'markdown',
+            },
+        },
+        timeout = 30000,
+    },
 }
 
 ---@return renderer.Schema
@@ -714,7 +761,15 @@ function M.convert.schema()
         },
     }
     ---@type renderer.Schema
-    return { record = { docx = format } }
+    return {
+        record = {
+            docx = format,
+            odt = format,
+            epub = format,
+            rtf = format,
+            ipynb = format,
+        },
+    }
 end
 
 ---@class renderer.csv.Settings

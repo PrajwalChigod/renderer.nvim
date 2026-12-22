@@ -28,11 +28,12 @@ local function config(converter, opts)
 end
 
 ---@param lines string[]
+---@param extension? string
 ---@return string
-local function fixture(lines)
+local function fixture(lines, extension)
     local dir = vim.fn.tempname()
     vim.fn.mkdir(dir, 'p')
-    local path = vim.fs.joinpath(dir, 'file.docx')
+    local path = vim.fs.joinpath(dir, 'file.' .. (extension or 'docx'))
     vim.fn.writefile(lines, path)
     return path
 end
@@ -337,6 +338,37 @@ describe('convert', function()
         assert.same(1, zip('*.xlsx'))
     end)
 
+    it('takes odt and epub over from the zip plugin', function()
+        local cat = { cmd = { 'cat', '{file}' }, output = 'markdown' }
+        util.setup.init({
+            file_types = { 'odt', 'epub' },
+            convert = {
+                odt = { converters = { cat } },
+                epub = { converters = { cat } },
+            },
+        })
+        source_zip()
+        assert.same(0, zip('*.odt'))
+        assert.same(0, zip('*.epub'))
+        -- docx is not in file_types, so it stays with the zip plugin
+        assert.same(1, zip())
+    end)
+
+    for _, name in ipairs({ 'odt', 'epub', 'rtf', 'ipynb' }) do
+        it('opens ' .. name .. ' files', function()
+            local cat = { cmd = { 'cat', '{file}' }, output = 'markdown' }
+            open(fixture({ '# Title', '', 'text' }, name), {
+                file_types = { 'markdown', name },
+                convert = { [name] = { converters = { cat } } },
+            })
+            wait('# Title')
+            assert.same({ '# Title', '', 'text' }, lines())
+            assert.same('markdown', vim.bo.filetype)
+            assert.same('nowrite', vim.bo.buftype)
+            assert.same(name, assert(require('renderer.convert').get(0)).format)
+        end)
+    end
+
     it('does nothing unless docx is in file_types', function()
         util.setup.init({ file_types = { 'markdown' } })
         source_zip()
@@ -371,5 +403,24 @@ describe('convert', function()
             assert.same('markdown', vim.bo.filetype)
             assert.same('nowrite', vim.bo.buftype)
         end)
+
+        for _, name in ipairs({ 'odt', 'epub', 'rtf', 'ipynb' }) do
+            it('pandoc ' .. name, function()
+                local folder = vim.fn.tempname()
+                vim.fn.mkdir(folder, 'p')
+                local source = vim.fs.joinpath(folder, 'source.md')
+                local path = vim.fs.joinpath(folder, 'file.' .. name)
+                local text = { '# Title', '', 'Some **bold** text.' }
+                vim.fn.writefile(text, source)
+                local cmd = { 'pandoc', source, '-o', path }
+                assert.same(0, vim.system(cmd):wait().code)
+
+                open(path, { file_types = { 'markdown', name } })
+                wait('# Title')
+                -- sections, cells and anchors are raw html, which is dropped
+                assert.same(text, lines())
+                assert.same('markdown', vim.bo.filetype)
+            end)
+        end
     end
 end)

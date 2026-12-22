@@ -503,7 +503,8 @@ to it. A format declares what the core needs to know about a file type:
 ---@field takeover? fun()                    remove a competing BufReadCmd
 ```
 
-There are six formats: `markdown`, `html`, `csv`, `tsv`, `psv` and `docx`:
+There are ten formats: `markdown`, `html`, `csv`, `tsv`, `psv`, and the
+converted `docx`, `odt`, `epub`, `rtf` and `ipynb`:
 
 ```lua
 -- format/markdown.lua
@@ -551,17 +552,27 @@ local function build(name)
 end
 return { build('csv'), build('tsv'), build('psv') }
 
--- format/docx.lua
+-- format/pandoc.lua, one builder called for every format pandoc reads
+local function build(name, zip)
+    return {
+        name = name,
+        root = name,
+        languages = { markdown = true, markdown_inline = true, html = false, latex = false },
+        handlers = {},
+        source = {
+            patterns = { '*.' .. name },
+            config = name,
+            -- zip formats: clear the zip plugin's BufReadCmd for '*.' .. name
+            takeover = zip and function() --[[ ... ]] end or nil,
+        },
+    }
+end
 return {
-    name = 'docx',
-    root = 'docx',
-    languages = { markdown = true, markdown_inline = true, html = false, latex = false },
-    handlers = {},
-    source = {
-        patterns = { '*.docx' },
-        config = 'docx',
-        takeover = function() --[[ clear the zip plugin's *.docx BufReadCmd ]] end,
-    },
+    build('docx', true),
+    build('odt', true),
+    build('epub', true),
+    build('rtf', false),
+    build('ipynb', false),
 }
 ```
 
@@ -677,10 +688,11 @@ again on its own, `autoread` and `:checktime` do not see a converted buffer
 change, so `:e` is the way to pick up a new version.
 
 Without a converter, or without the format in `file_types`, nothing is
-registered and `.docx` keeps opening in the zip browser. The zip plugin can be
-sourced after this plugin at startup, so `takeover` runs once at setup and again
-on every `SourcePost` of a `plugin/` file. It removes only the zip plugin's
-`*.docx` autocmd, every other archive stays with it.
+registered and `.docx`, `.odt` and `.epub` keep opening in the zip browser. The
+zip plugin can be sourced after this plugin at startup, so `takeover` runs once
+at setup and again on every `SourcePost` of a `plugin/` file. It removes only
+the zip plugin's autocmd for the formats in `file_types`, every other archive
+stays with it.
 
 ## Marks
 
@@ -938,7 +950,7 @@ its section into part 1.
 The goal is to render more than markdown: data files, diagrams inside
 markdown, and documents that are not text. The format registry, plain HTML
 files, CSV files, mermaid diagrams, the job runner and the convert layer with
-DOCX, described in part 1, are done. What remains:
+the pandoc formats, described in part 1, are done. What remains:
 
 | Work               | Module                                 | Needs                                    |
 | ------------------ | -------------------------------------- | ---------------------------------------- |
@@ -966,8 +978,8 @@ HTML, CSV, TSV, PSV, and markdown itself.
 
 **B. Convert, then decorate.** A tool turns the file into markdown, the result
 goes into a read only buffer, the markdown format renders it. No new renderers.
-Used for DOCX, and planned for PDF, the HTML reader view, and later ODT, EPUB,
-notebooks.
+Used for DOCX, ODT, EPUB, RTF and notebooks, and planned for PDF and the HTML
+reader view.
 
 A third case sits inside a document rather than being one: **converted
 blocks**. A node's text is sent to a tool and the output is shown in its place.
@@ -1040,11 +1052,12 @@ parses it.
 
 **Converted format** (DOCX is built this way):
 
-1. `format/docx.lua` with a `source`, and its name in `format/init.lua`.
-2. Converters under `convert.docx` in `settings.lua`, with their schema.
+1. A format with a `source`, and its module's name in `format/init.lua`.
+2. Converters under `convert.<name>` in `settings.lua`, with their schema.
 
-**Converted format using a tool already supported** (ODT through pandoc): a
-format file with a `source` and a `convert` block naming the tool.
+**Converted format using a tool already supported** (ODT, EPUB, RTF and
+notebooks through pandoc): a `build` call in `format/pandoc.lua` and a
+`convert` block naming the tool.
 
 **Converted block**: a config block with a `converter` list, and a call to
 `job.run` in the renderer that owns the node, as `render/markdown/mermaid.lua`

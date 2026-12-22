@@ -150,6 +150,10 @@
 
 ---@class (exact) renderer.convert.UserConfig
 ---@field docx? renderer.convert.format.UserConfig
+---@field odt? renderer.convert.format.UserConfig
+---@field epub? renderer.convert.format.UserConfig
+---@field rtf? renderer.convert.format.UserConfig
+---@field ipynb? renderer.convert.format.UserConfig
 
 ---@class (exact) renderer.convert.format.UserConfig
 ---@field converters? renderer.converter.UserConfig[]

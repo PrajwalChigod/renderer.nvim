@@ -17,7 +17,7 @@ local state = require('renderer.state')
 local M = {}
 
 ---@private
-M.version = '0.5.1'
+M.version = '0.6.0'
 
 function M.check()
     M.start('versions')
