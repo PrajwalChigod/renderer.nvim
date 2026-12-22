@@ -16,12 +16,15 @@ return {
         patterns = { '*.docx' },
         config = 'docx',
         takeover = function()
-            -- the zip plugin opens docx files as archives
-            pcall(vim.api.nvim_clear_autocmds, {
-                group = 'zip',
-                event = 'BufReadCmd',
-                pattern = '*.docx',
-            })
+            -- the zip plugin opens docx files as archives, its group is
+            -- nvim.zip from neovim 0.13 and zip before that
+            for _, group in ipairs({ 'nvim.zip', 'zip' }) do
+                pcall(vim.api.nvim_clear_autocmds, {
+                    group = group,
+                    event = 'BufReadCmd',
+                    pattern = '*.docx',
+                })
+            end
         end,
     },
 }
