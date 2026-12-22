@@ -1,9 +1,7 @@
 local Base = require('renderer.render.base')
-local env = require('renderer.lib.env')
 local iter = require('renderer.lib.iter')
 local job = require('renderer.lib.job')
 local log = require('renderer.core.log')
-local state = require('renderer.state')
 local str = require('renderer.lib.str')
 
 ---@class renderer.mermaid.Data
@@ -19,11 +17,6 @@ local str = require('renderer.lib.str')
 ---@field private data renderer.mermaid.Data
 local Render = setmetatable({}, Base)
 Render.__index = Render
-
----Buffers with an update already scheduled
----@private
----@type table<integer, true>
-Render.pending = {}
 
 ---@protected
 ---@return boolean
@@ -73,7 +66,7 @@ function Render:setup()
         if not out.ok then
             log.add('debug', 'ConverterFailed', cmd, out.stderr)
         end
-        Render.refresh(buf)
+        job.refresh(buf)
     end)
     if not result or not result.ok then
         return false
@@ -157,27 +150,6 @@ function Render.clean(line)
         end
     end
     return table.concat(parts)
-end
-
----Updates the buffer once for every batch of jobs that finish together
----@private
----@param buf integer
-function Render.refresh(buf)
-    if Render.pending[buf] then
-        return
-    end
-    Render.pending[buf] = true
-    vim.schedule(function()
-        Render.pending[buf] = nil
-        -- rendering may have been turned off while the job ran
-        if not env.buf.valid(buf) or not state.get(buf).enabled then
-            return
-        end
-        local win = env.buf.win(buf)
-        if win ~= -1 then
-            require('renderer.core.ui').update(buf, win, 'Job', true)
-        end
-    end)
 end
 
 return Render

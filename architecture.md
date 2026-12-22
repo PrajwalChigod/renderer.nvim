@@ -825,11 +825,11 @@ Every user facing change also needs a spec (see Tests) and a line under
   can be edited raw. Lines, cursor and events are mirrored across.
 - **Completions.** `integ/` offers callout and checkbox completions through
   an in process LSP server or a completion plugin.
-- **External tools.** `lib/job.lua` runs them for mermaid and the convert
-  layer, see below.
-  LaTeX does not use it yet: `handler/latex.lua` starts the converter for
-  each formula with `vim.system` and waits for it to exit inside the render
-  pass, with results cached by formula text.
+- **External tools.** `lib/job.lua` runs them for mermaid, LaTeX and the
+  convert layer, see below. `handler/latex.lua` sends each formula through
+  `job.run`, trying the next converter in `latex.converter` only after the one
+  before it failed. A formula stays source until its output is ready, and when
+  every converter fails.
 - **Jobs.** `job.run(request, callback)` returns the cached result of a
   request, or starts the process and returns nil, never waiting for it. The
   callback runs once on the main loop when the process exits.
@@ -865,7 +865,9 @@ Every user facing change also needs a spec (see Tests) and a line under
   and the files `0600`, since they hold the text of private documents. A short
   write, as on a full disk, fails the save and removes the temporary file, so a
   cut off text is never served later. Failures never reach the disk. Nothing
-  prunes that folder.
+  prunes that folder. Renderers whose output comes from a callback call
+  `job.refresh(buf)`, which schedules one update for every batch of jobs that
+  finish together, and skips it when rendering was turned off meanwhile.
 - **Logging.** `core/log.lua` writes to a file under `stdpath('state')` at the
   configured level.
 - **Debug.** `:Renderer debug` lists the marks on the cursor row,
@@ -924,7 +926,6 @@ remain, and each is addressed by a planned change in part 2.
 | Where                              | Assumption                                              | Effect on other formats                           |
 | ---------------------------------- | ------------------------------------------------------- | ------------------------------------------------- |
 | `core/ui.lua` `Updater:parse`      | the buffer has a treesitter parser                      | text output (PDF) is not rendered, only shown     |
-| `handler/latex.lua`                | waits for its converter inside the render pass          | slow formulas block rendering, unlike mermaid     |
 | `tests/util.lua`, `minimal_init`   | highlighter started for markdown, html and csv only     | a spec for another filetype needs `minimal_init`  |
 
 ---
@@ -937,13 +938,12 @@ its section into part 1.
 
 The goal is to render more than markdown: data files, diagrams inside
 markdown, and documents that are not text. The format registry, plain HTML
-files, CSV files, mermaid diagrams, the job runner and the convert layer with
-DOCX, described in part 1, are done. What remains:
+files, CSV files, mermaid diagrams, LaTeX formulas, the job runner and the
+convert layer with DOCX, described in part 1, are done. What remains:
 
 | Work               | Module                                 | Needs                                    |
 | ------------------ | -------------------------------------- | ---------------------------------------- |
 | PDF files          | `format/pdf.lua`                       | text output decorated once at load       |
-| LaTeX through jobs | `handler/latex.lua`                    | nothing new, the runner is in place      |
 | HTML reader view   | `core/reader.lua`                      | the convert layer, from a buffer of text |
 
 ## Principles
@@ -971,7 +971,7 @@ notebooks.
 
 A third case sits inside a document rather than being one: **converted
 blocks**. A node's text is sent to a tool and the output is shown in its place.
-Mermaid diagrams work this way through the job runner, and LaTeX formulas will.
+Mermaid diagrams and LaTeX formulas work this way through the job runner.
 
 ## Text output
 
@@ -990,14 +990,6 @@ the convert layer's own namespace (page separators, page numbers), which is
 safe because the buffer cannot change. This is why no non-treesitter path is
 added to the render loop. PDF is then a `format/pdf.lua` with a `source`, and a
 `convert.pdf` block in `settings.lua` with `pdftotext -layout {file} -`.
-
-## LaTeX through the job runner
-
-`handler/latex.lua` still starts its converter with `vim.system` and waits for
-it inside the render pass, with a dead `vim.fn.system` branch. Moving it onto
-`job.run` drops both: a formula then renders raw until its output is ready, as
-a mermaid block does, and `lib/job.lua` becomes the only place that starts a
-process.
 
 ## Converted blocks
 
@@ -1021,7 +1013,6 @@ lua/renderer/
   format/            ADD   pdf.lua
   convert/init.lua   CHG   text decoration
   core/reader.lua    NEW   HTML reader view
-  handler/latex.lua  CHG   formulas through lib/job.lua
   settings.lua       ADD   convert.pdf, reader blocks
 ```
 

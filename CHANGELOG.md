@@ -2,6 +2,15 @@
 
 ## Pre-release
 
+## 0.5.2 (2026-12-22)
+
+### Bug Fixes
+
+- LaTeX formulas no longer freeze the editor while their converter runs: it
+  runs in the background, as `mermaid` does, and a formula shows its source
+  until the output is ready. A formula that every converter fails on is left
+  as source instead of showing `error`
+
 ## 0.5.1 (2026-12-22)
 
 ### Bug Fixes
