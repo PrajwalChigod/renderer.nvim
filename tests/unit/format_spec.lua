@@ -55,7 +55,9 @@ describe('format', function()
     it('root', function()
         assert.same('markdown', assert(registry.root('markdown')).name)
         assert.same('html', assert(registry.root('html')).name)
-        assert.same('docx', assert(registry.root('docx')).name)
+        for _, name in ipairs({ 'docx', 'odt', 'epub', 'rtf', 'ipynb' }) do
+            assert.same(name, assert(registry.root(name)).name)
+        end
         assert.is_nil(registry.root('markdown_inline'))
         assert.is_nil(registry.root(nil))
     end)

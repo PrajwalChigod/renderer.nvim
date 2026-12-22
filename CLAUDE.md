@@ -9,7 +9,8 @@ inside buffers using treesitter and extmarks. Requires neovim >= 0.12.
 - `lua/renderer/settings.lua`: all config defaults, types and schemas
 - `lua/renderer/format/`: format registry, one file per format declaring its
   root language, parsers, handlers and defaults (`csv.lua` declares `csv`,
-  `tsv` and `psv`, `docx.lua` declares a converted format with a `source`)
+  `tsv` and `psv`, `pandoc.lua` declares the converted formats `docx`,
+  `odt`, `epub`, `rtf` and `ipynb`, each with a `source`)
 - `lua/renderer/handler/`: one handler per treesitter language, runs
   queries and dispatches captures to renderers
 - `lua/renderer/render/`: renderers grouped by language, each extends

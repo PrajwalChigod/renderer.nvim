@@ -40,6 +40,14 @@ describe('health', function()
         )
     end)
 
+    it('pandoc formats', function()
+        validate(
+            { 'odt', 'epub', 'rtf', 'ipynb' },
+            { 'markdown', 'markdown_inline' },
+            { 'html', 'latex' }
+        )
+    end)
+
     it('no format', function()
         validate({ 'text' }, {}, {})
     end)
