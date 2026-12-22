@@ -61,6 +61,11 @@ M.queue = {}
 ---@type integer
 M.running = 0
 
+---Buffers with an update already scheduled
+---@private
+---@type table<integer, true>
+M.pending = {}
+
 ---Returns the cached result when there is one. Otherwise starts the job, or
 ---joins the one already started for the same input, and returns nil. The
 ---callback then runs once, on the main loop, when the job is done
@@ -88,6 +93,29 @@ function M.run(request, callback)
     M.queue[#M.queue + 1] = { key = key, request = request }
     M.next()
     return nil
+end
+
+---Updates the buffer once for every batch of jobs that finish together, for
+---renderers whose output comes from a job callback
+---@param buf integer
+function M.refresh(buf)
+    if M.pending[buf] then
+        return
+    end
+    M.pending[buf] = true
+    vim.schedule(function()
+        M.pending[buf] = nil
+        local env = require('renderer.lib.env')
+        local state = require('renderer.state')
+        -- rendering may have been turned off while the job ran
+        if not env.buf.valid(buf) or not state.get(buf).enabled then
+            return
+        end
+        local win = env.buf.win(buf)
+        if win ~= -1 then
+            require('renderer.core.ui').update(buf, win, 'Job', true)
+        end
+    end)
 end
 
 ---Forget every cached result, jobs in flight still finish

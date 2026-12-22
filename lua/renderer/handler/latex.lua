@@ -4,19 +4,20 @@ local Marks = require('renderer.lib.marks')
 local Node = require('renderer.lib.node')
 local env = require('renderer.lib.env')
 local iter = require('renderer.lib.iter')
+local job = require('renderer.lib.job')
 local log = require('renderer.core.log')
 local str = require('renderer.lib.str')
 
+---Draws latex formulas as the output of an external tool, which runs in the
+---background. Until the output is ready, or when every tool fails, a formula
+---is left as source
 ---@class renderer.handler.buf.Latex
 ---@field private context renderer.request.Context
 ---@field private marks renderer.Marks
 ---@field private config renderer.latex.Config
+---@field private outputs table<string, string> formula -> converted text
 local Handler = {}
 Handler.__index = Handler
-
----@private
----@type table<string, string>
-Handler.cache = {}
 
 ---@param buf integer
 ---@return renderer.handler.buf.Latex
@@ -25,6 +26,7 @@ function Handler.new(buf)
     self.context = Context.get(buf)
     self.marks = Marks.new(self.context, true)
     self.config = self.context.config.latex
+    self.outputs = {}
     return self
 end
 
@@ -52,14 +54,14 @@ function Handler:run(root, last)
     end
 
     if last then
-        local nodes = self.context.latex:get()
-        local inputs = Handler.inputs(nodes)
-        for _, cmd in ipairs(cmds) do
-            inputs = Handler.convert(cmd, inputs)
-        end
-        for _, input in ipairs(inputs) do
-            log.add('error', 'ConvertersFailed', input)
-            Handler.cache[input] = 'error'
+        local nodes = {} ---@type renderer.Node[]
+        for _, formula in ipairs(self.context.latex:get()) do
+            local input = Handler.input(formula)
+            local output = self:convert(cmds, input)
+            if output then
+                self.outputs[input] = output
+                nodes[#nodes + 1] = formula
+            end
         end
         local rows = self:rows(nodes)
         for row, row_nodes in pairs(rows) do
@@ -71,20 +73,6 @@ function Handler:run(root, last)
 end
 
 ---@private
----@param nodes renderer.Node[]
----@return string[]
-function Handler.inputs(nodes)
-    local inputs = {} ---@type string[]
-    for _, node in ipairs(nodes) do
-        local input = Handler.input(node)
-        if not Handler.cache[input] and not vim.tbl_contains(inputs, input) then
-            inputs[#inputs + 1] = input
-        end
-    end
-    return inputs
-end
-
----@private
 ---@param node renderer.Node
 ---@return string
 function Handler.input(node)
@@ -92,37 +80,29 @@ function Handler.input(node)
     return vim.trim(text:match('^%$*(.-)%$*$') or text)
 end
 
+---Output of the first converter that succeeds, each one runs only after the
+---one before it failed. Nil while a converter runs or when all of them failed
 ---@private
----@param cmd string
----@param inputs string[]
----@return string[]
-function Handler.convert(cmd, inputs)
-    local failed = {} ---@type string[]
-    if vim.system then
-        local tasks = {} ---@type table<string, vim.SystemObj>
-        for _, input in ipairs(inputs) do
-            tasks[input] = vim.system({ cmd }, { stdin = input, text = true })
-        end
-        for input, task in pairs(tasks) do
-            local output = task:wait()
-            local result = output.stdout
-            if output.code == 0 and result then
-                Handler.cache[input] = result
-            else
-                failed[#failed + 1] = input
+---@param cmds string[]
+---@param input string
+---@return string?
+function Handler:convert(cmds, input)
+    local buf = self.context.buf
+    for _, cmd in ipairs(cmds) do
+        local result = job.run({ cmd = { cmd }, stdin = input }, function(out)
+            -- half typed formulas fail on every edit, so this is not an error
+            if not out.ok then
+                log.add('debug', 'ConverterFailed', cmd, out.stderr)
             end
-        end
-    else
-        for _, input in ipairs(inputs) do
-            local result = vim.fn.system(cmd, input)
-            if vim.v.shell_error == 0 and result then
-                Handler.cache[input] = result
-            else
-                failed[#failed + 1] = input
-            end
+            job.refresh(buf)
+        end)
+        if not result then
+            return nil
+        elseif result.ok then
+            return result.stdout
         end
     end
-    return failed
+    return nil
 end
 
 ---@private
@@ -175,7 +155,7 @@ function Handler:render(row, nodes)
     local current = 0
 
     for _, node in ipairs(nodes) do
-        local output = str.split(Handler.cache[Handler.input(node)], '\n', true)
+        local output = str.split(self.outputs[Handler.input(node)], '\n', true)
         if #output > 0 then
             -- add top and bottom padding around output
             for _ = 1, self.config.top_pad do
